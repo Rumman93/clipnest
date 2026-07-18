@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=ClipNest
+Comment=Privacy-first clipboard history manager
+Exec=clipnest
+Icon=clipnest
+Terminal=false
+Type=Application
+Categories=Utility;Productivity;
+StartupNotify=true
+Keywords=clipboard;history;paste;snippets;productivity;
