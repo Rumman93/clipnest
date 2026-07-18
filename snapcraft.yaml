@@ -58,6 +58,9 @@ apps:
     extensions:
       - gnome
 
+    environment:
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+
     plugs:
       - desktop
       - desktop-legacy
@@ -76,18 +79,15 @@ apps:
 
 parts:
   clipnest:
-    plugin: rust
+    plugin: nil
     source: .
-
-    rust-channel: stable
-    rust-path:
-      - src-tauri
 
     build-snaps:
       - node/22/stable
 
     build-packages:
       - build-essential
+      - ca-certificates
       - curl
       - file
       - libayatana-appindicator3-dev
@@ -108,26 +108,90 @@ parts:
     override-build: |
       set -eux
 
+      export HOME="$CRAFT_PART_BUILD/home"
+      export CARGO_HOME="$CRAFT_PART_BUILD/cargo-home"
+      export RUSTUP_HOME="$CRAFT_PART_BUILD/rustup-home"
+
+      mkdir -p \
+        "$HOME" \
+        "$CARGO_HOME" \
+        "$RUSTUP_HOME"
+
       cd "$CRAFT_PART_SRC"
 
-      # The GNOME SDK modifies LD_LIBRARY_PATH. Clear it only while running
-      # Node from the separate Node Snap to avoid cross-snap glibc conflicts.
-      env -u LD_LIBRARY_PATH npm ci
-      env -u LD_LIBRARY_PATH npm run build
+      echo "Installing official Rust toolchain..."
 
-      # Build the Tauri/Rust backend using the Rust toolchain supplied by
-      # Snapcraft's Rust plugin.
+      curl \
+        --proto '=https' \
+        --tlsv1.2 \
+        --retry 5 \
+        --retry-delay 5 \
+        --fail \
+        --silent \
+        --show-error \
+        https://sh.rustup.rs \
+        -o "$CRAFT_PART_BUILD/rustup-init.sh"
+
+      env -u LD_LIBRARY_PATH \
+        sh "$CRAFT_PART_BUILD/rustup-init.sh" \
+        -y \
+        --profile minimal \
+        --default-toolchain stable \
+        --no-modify-path
+
+      export PATH="$CARGO_HOME/bin:$PATH"
+
+      echo "Rust version:"
+      env -u LD_LIBRARY_PATH rustc --version
+
+      echo "Cargo version:"
+      env -u LD_LIBRARY_PATH cargo --version
+
+      echo "Node version:"
+      env -u LD_LIBRARY_PATH node --version
+
+      echo "npm version:"
+      env -u LD_LIBRARY_PATH npm --version
+
+      echo "Installing frontend dependencies..."
+
+      env -u LD_LIBRARY_PATH \
+        npm ci \
+        --no-audit \
+        --no-fund
+
+      echo "Building frontend..."
+
+      env -u LD_LIBRARY_PATH \
+        npm run build
+
+      echo "Building ClipNest Rust backend..."
+
       cd "$CRAFT_PART_SRC/src-tauri"
-      cargo build --release --locked
+
+      env -u LD_LIBRARY_PATH \
+        cargo build \
+        --release \
+        --locked
+
+      test -x target/release/clipnest
+
+      echo "Installing ClipNest binary..."
 
       install -Dm755 \
         target/release/clipnest \
         "$CRAFT_PART_INSTALL/usr/bin/clipnest"
 
+      echo "Installing desktop file..."
+
       install -Dm644 \
         "$CRAFT_PART_SRC/snap/gui/clipnest.desktop" \
         "$CRAFT_PART_INSTALL/usr/share/applications/clipnest.desktop"
 
+      echo "Installing application icon..."
+
       install -Dm644 \
         "$CRAFT_PART_SRC/snap/gui/icon.png" \
         "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/clipnest.png"
+
+      echo "ClipNest build completed successfully."
