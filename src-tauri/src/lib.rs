@@ -27,23 +27,41 @@ pub fn hash_text(value: &str) -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }))
+    let running_in_snap = std::env::var_os("SNAP").is_some();
+    let mut builder = tauri::Builder::default();
+
+    // Tauri's Linux single-instance integration uses session D-Bus. Strictly
+    // confined snaps cannot own that D-Bus name without a reviewed interface,
+    // so keep the feature enabled for normal builds and disable it in Snap.
+    if !running_in_snap {
+        builder = builder.plugin(tauri_plugin_single_instance::init(
+            |app, _args, _cwd| {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            },
+        ));
+    }
+
+    builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
-            app.handle().plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
-            app.handle().plugin(tauri_plugin_autostart::init(
-                tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-                None::<Vec<&str>>,
-            ))?;
+        .setup(move |app| {
+            // Global shortcut and autostart integrations may request desktop
+            // portal or host-session operations that are unavailable in a
+            // strictly confined snap. Skip them in Snap so the main clipboard
+            // interface can start normally.
+            if !running_in_snap {
+                app.handle()
+                    .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
+                app.handle().plugin(tauri_plugin_autostart::init(
+                    tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+                    None::<Vec<&str>>,
+                ))?;
+            }
 
             let app_data = app.path().app_data_dir()?;
             let images_dir = app_data.join("images");

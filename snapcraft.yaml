@@ -1,7 +1,7 @@
 name: clipnest-manager
 title: ClipNest
 base: core24
-version: "0.1.4"
+version: "0.1.5"
 
 summary: Fast, private clipboard history for Linux
 
@@ -49,7 +49,6 @@ apps:
 
     environment:
       WEBKIT_DISABLE_DMABUF_RENDERER: "1"
-      GTK_USE_PORTAL: "1"
 
     plugs:
       - desktop
