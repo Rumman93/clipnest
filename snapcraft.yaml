@@ -39,32 +39,21 @@ layout:
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1:
     bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1
 
-slots:
-  single-instance:
-    interface: dbus
-    bus: session
-    name: org.dev_clipnest_app.SingleInstance
-
-plugs:
-  single-instance-plug:
-    interface: dbus
-    bus: session
-    name: org.dev_clipnest_app.SingleInstance
-
 apps:
   clipnest:
     command: usr/bin/clipnest
     desktop: usr/share/applications/clipnest.desktop
+
     extensions:
       - gnome
 
     environment:
       WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+      GTK_USE_PORTAL: "1"
 
     plugs:
       - desktop
       - desktop-legacy
-      - desktop-notifications
       - gsettings
       - home
       - opengl
@@ -72,10 +61,6 @@ apps:
       - unity7
       - wayland
       - x11
-      - single-instance-plug
-
-    slots:
-      - single-instance
 
 parts:
   clipnest:
@@ -119,8 +104,6 @@ parts:
 
       cd "$CRAFT_PART_SRC"
 
-      echo "Installing official Rust toolchain..."
-
       curl \
         --proto '=https' \
         --tlsv1.2 \
@@ -141,31 +124,17 @@ parts:
 
       export PATH="$CARGO_HOME/bin:$PATH"
 
-      echo "Rust version:"
       env -u LD_LIBRARY_PATH rustc --version
-
-      echo "Cargo version:"
       env -u LD_LIBRARY_PATH cargo --version
-
-      echo "Node version:"
       env -u LD_LIBRARY_PATH node --version
-
-      echo "npm version:"
       env -u LD_LIBRARY_PATH npm --version
-
-      echo "Installing frontend dependencies..."
 
       env -u LD_LIBRARY_PATH \
         npm ci \
         --no-audit \
         --no-fund
 
-      echo "Building frontend..."
-
-      env -u LD_LIBRARY_PATH \
-        npm run build
-
-      echo "Building ClipNest Rust backend..."
+      env -u LD_LIBRARY_PATH npm run build
 
       cd "$CRAFT_PART_SRC/src-tauri"
 
@@ -176,22 +145,14 @@ parts:
 
       test -x target/release/clipnest
 
-      echo "Installing ClipNest binary..."
-
       install -Dm755 \
         target/release/clipnest \
         "$CRAFT_PART_INSTALL/usr/bin/clipnest"
-
-      echo "Installing desktop file..."
 
       install -Dm644 \
         "$CRAFT_PART_SRC/snap/gui/clipnest.desktop" \
         "$CRAFT_PART_INSTALL/usr/share/applications/clipnest.desktop"
 
-      echo "Installing application icon..."
-
       install -Dm644 \
         "$CRAFT_PART_SRC/snap/gui/icon.png" \
         "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/clipnest.png"
-
-      echo "ClipNest build completed successfully."
