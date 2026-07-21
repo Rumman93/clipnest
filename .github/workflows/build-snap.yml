@@ -32,7 +32,7 @@ jobs:
       - name: Upload Snap artifact
         uses: actions/upload-artifact@v4
         with:
-          name: clipnest-manager-snap-${{ github.ref_name }}-${{ github.run_number }}
+          name: clipnest-manager-snap
           path: ${{ steps.build.outputs.snap }}
           if-no-files-found: error
           retention-days: 14
