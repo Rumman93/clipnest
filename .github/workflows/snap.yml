@@ -1,0 +1,40 @@
+name: Build and publish Snap
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Snap Store channel
+        required: true
+        default: edge
+        type: choice
+        options: [edge, beta, candidate, stable]
+  push:
+    tags: ['v*']
+
+jobs:
+  snap:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build snap
+        id: build
+        uses: snapcore/action-build@v1
+
+      - name: Upload snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipnest-snap
+          path: ${{ steps.build.outputs.snap }}
+
+      - name: Publish to Snap Store
+        if: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+        uses: snapcore/action-publish@v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}

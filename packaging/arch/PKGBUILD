@@ -1,0 +1,25 @@
+pkgname=clipnest-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Privacy-first clipboard history manager for Linux'
+arch=('x86_64' 'aarch64')
+url='https://github.com/your-name/clipnest'
+license=('GPL3')
+depends=('webkit2gtk-4.1' 'gtk3' 'libappindicator-gtk3' 'librsvg' 'wl-clipboard' 'xclip' 'xdotool')
+makedepends=('git' 'rust' 'nodejs' 'npm' 'base-devel')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+build() {
+  cd clipnest
+  npm ci
+  npm run build
+  npm run tauri:build -- --no-bundle
+}
+
+package() {
+  cd clipnest
+  install -Dm755 src-tauri/target/release/clipnest "$pkgdir/usr/bin/clipnest"
+  install -Dm644 packaging/clipnest.desktop "$pkgdir/usr/share/applications/clipnest.desktop"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/clipnest.png"
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+src-tauri/target/
+.snapcraft/
+parts/
+prime/
+stage/
+*.snap
+*.zip

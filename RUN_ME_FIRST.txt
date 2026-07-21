@@ -1,0 +1,18 @@
+CLIPNEST QUICK START
+====================
+
+1. Open a terminal in this folder.
+2. Run:
+
+   ./clipnest.sh dev
+
+Build and install the local Snap:
+
+   ./clipnest.sh install
+
+After Snap Store publication, users install ClipNest with:
+
+   sudo snap install clipnest
+
+The normal Ubuntu/Debian setup does not run apt update, so unrelated broken PPAs
+will not stop ClipNest before it attempts to install the required packages.

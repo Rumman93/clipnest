@@ -1,0 +1,157 @@
+name: clipnest-manager
+title: ClipNest
+base: core24
+version: "0.1.5"
+
+summary: Fast, private clipboard history for Linux
+
+description: |
+  ClipNest is a fast, privacy-first clipboard history manager designed for
+  Linux desktops. It keeps copied text, links, code, images, and file paths
+  easy to search and reuse without sending clipboard data to a cloud service.
+
+  Organize important clips with pins and tags, create reusable templates,
+  transform developer data such as JSON and Base64, and protect sensitive
+  content with secret detection, retention rules, and optional encrypted
+  storage.
+
+  Features:
+    - Searchable local clipboard history
+    - Text, links, code, images, and file paths
+    - Pins, tags, templates, and duplicate handling
+    - Sensitive-data detection and automatic expiry
+    - Developer-friendly text and JSON transformations
+    - Encrypted vault and portable encrypted backups
+    - Keyboard shortcut and system tray access
+    - X11 and Wayland desktop support
+
+license: GPL-3.0+
+icon: snap/gui/icon.png
+
+grade: stable
+confinement: strict
+compression: lzo
+
+platforms:
+  amd64:
+
+layout:
+  /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1:
+    bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1
+
+apps:
+  clipnest:
+    command: usr/bin/clipnest
+    desktop: usr/share/applications/clipnest.desktop
+
+    extensions:
+      - gnome
+
+    environment:
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+
+    plugs:
+      - desktop
+      - desktop-legacy
+      - gsettings
+      - home
+      - opengl
+      - removable-media
+      - unity7
+      - wayland
+      - x11
+
+parts:
+  clipnest:
+    plugin: nil
+    source: .
+
+    build-snaps:
+      - node/22/stable
+
+    build-packages:
+      - build-essential
+      - ca-certificates
+      - curl
+      - file
+      - libayatana-appindicator3-dev
+      - librsvg2-dev
+      - libssl-dev
+      - libwebkit2gtk-4.1-dev
+      - libxdo-dev
+      - pkg-config
+      - patchelf
+
+    stage-packages:
+      - libayatana-appindicator3-1
+      - libwebkit2gtk-4.1-0
+      - wl-clipboard
+      - xclip
+      - xdotool
+
+    override-build: |
+      set -eux
+
+      export HOME="$CRAFT_PART_BUILD/home"
+      export CARGO_HOME="$CRAFT_PART_BUILD/cargo-home"
+      export RUSTUP_HOME="$CRAFT_PART_BUILD/rustup-home"
+
+      mkdir -p \
+        "$HOME" \
+        "$CARGO_HOME" \
+        "$RUSTUP_HOME"
+
+      cd "$CRAFT_PART_SRC"
+
+      curl \
+        --proto '=https' \
+        --tlsv1.2 \
+        --retry 5 \
+        --retry-delay 5 \
+        --fail \
+        --silent \
+        --show-error \
+        https://sh.rustup.rs \
+        -o "$CRAFT_PART_BUILD/rustup-init.sh"
+
+      env -u LD_LIBRARY_PATH \
+        sh "$CRAFT_PART_BUILD/rustup-init.sh" \
+        -y \
+        --profile minimal \
+        --default-toolchain stable \
+        --no-modify-path
+
+      export PATH="$CARGO_HOME/bin:$PATH"
+
+      env -u LD_LIBRARY_PATH rustc --version
+      env -u LD_LIBRARY_PATH cargo --version
+      env -u LD_LIBRARY_PATH node --version
+      env -u LD_LIBRARY_PATH npm --version
+
+      env -u LD_LIBRARY_PATH \
+        npm ci \
+        --no-audit \
+        --no-fund
+
+      env -u LD_LIBRARY_PATH npm run build
+
+      cd "$CRAFT_PART_SRC/src-tauri"
+
+      env -u LD_LIBRARY_PATH \
+        cargo build \
+        --release \
+        --locked
+
+      test -x target/release/clipnest
+
+      install -Dm755 \
+        target/release/clipnest \
+        "$CRAFT_PART_INSTALL/usr/bin/clipnest"
+
+      install -Dm644 \
+        "$CRAFT_PART_SRC/snap/gui/clipnest.desktop" \
+        "$CRAFT_PART_INSTALL/usr/share/applications/clipnest.desktop"
+
+      install -Dm644 \
+        "$CRAFT_PART_SRC/snap/gui/icon.png" \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/512x512/apps/clipnest.png"
