@@ -1,0 +1,49 @@
+name: Build ClipNest Snap
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-snap:
+    name: Build Snap (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^version: "0.1.6.2"$' snapcraft.yaml
+          grep -q '"version": "0.1.6.2"' package.json
+          grep -q '^version = "0.1.6.2"$' src-tauri/Cargo.toml
+          grep -q '"version": "0.1.6.2"' src-tauri/tauri.conf.json
+
+      - name: Build Snap
+        id: build
+        uses: canonical/action-build@v1
+
+      - name: Show built package
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Built snap: ${{ steps.build.outputs.snap }}"
+          ls -lh "${{ steps.build.outputs.snap }}"
+
+      - name: Upload Snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipnest-manager-snap-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ steps.build.outputs.snap }}
+          if-no-files-found: error
+          retention-days: 14
