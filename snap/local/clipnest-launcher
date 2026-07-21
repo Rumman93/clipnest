@@ -1,0 +1,10 @@
+#!/bin/sh
+# ClipNest needs background clipboard access. The standard Wayland data-device
+# protocol only exposes selection changes to the keyboard-focused client, and
+# the corresponding portal operation is unavailable to strict snaps. Run the
+# Snap through XWayland and use xclip instead.
+export GDK_BACKEND=x11
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+unset WAYLAND_DISPLAY
+unset WAYLAND_SOCKET
+exec "$SNAP/usr/lib/clipnest/clipnest" "$@"
