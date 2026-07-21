@@ -1,0 +1,38 @@
+name: Build ClipNest Snap
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-snap:
+    name: Build Snap (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Snap
+        id: build
+        uses: canonical/action-build@v1
+
+      - name: Show built package
+        run: |
+          echo "Built snap: ${{ steps.build.outputs.snap }}"
+          ls -lh "${{ steps.build.outputs.snap }}"
+
+      - name: Upload Snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipnest-manager-snap-${{ github.ref_name }}-${{ github.run_number }}
+          path: ${{ steps.build.outputs.snap }}
+          if-no-files-found: error
+          retention-days: 14
